@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildDashboard, openDisagreements, parseRoomLog } from '../src/dashboard.mjs';
+import { buildDashboard, openDisagreements, parseRoomLine, parseRoomLog } from '../src/dashboard.mjs';
 
 describe('parseRoomLog', () => {
   it('reads "<date> <name> -> <to>: <text>" lines and skips the rest', () => {
@@ -68,5 +68,27 @@ describe('buildDashboard', () => {
   it('reports a drift alarm', () => {
     const s = [...scores, { set: 'tester-v1', score: 85, date: '2026-12-01T00:00Z' }];
     expect(buildDashboard({ scores: s, log: [], now: 'x' }).alarms).toEqual(['tester: tester-v1: 100 → 85 (2026-12-01T00:00Z)']);
+  });
+});
+
+describe('parseRoomLine (linear time)', () => {
+  it('returns null without a date, an arrow, a colon or a body', () => {
+    expect(parseRoomLine('Egg -> room: hi')).toBeNull();
+    expect(parseRoomLine('2026-11-28')).toBeNull();
+    expect(parseRoomLine('2026-11-28 Egg room: hi')).toBeNull();
+    expect(parseRoomLine('2026-11-28 Egg -> room hi')).toBeNull();
+    expect(parseRoomLine('2026-11-28 Egg -> room: ')).toBeNull();
+    expect(parseRoomLine('2026-11-28  -> room: hi')).toBeNull();
+    expect(parseRoomLine('2026-11-28 Egg -> : hi')).toBeNull();
+    expect(parseRoomLine('2026-1-28 Egg -> room: hi')).toBeNull();
+  });
+  it('keeps a time suffix on the date and the first arrow and colon', () => {
+    expect(parseRoomLine('2026-11-28T10:00 Egg -> room: a -> b: c')).toEqual({ date: '2026-11-28T10:00', from: 'Egg', to: 'room', text: 'a -> b: c' });
+  });
+  it('stays fast on a long hostile line', () => {
+    const line = `2026-11-28 ${' a'.repeat(50_000)} -> ${'b '.repeat(50_000)}`;
+    const t = Date.now();
+    expect(parseRoomLine(line)).toBeNull();
+    expect(Date.now() - t).toBeLessThan(500);
   });
 });

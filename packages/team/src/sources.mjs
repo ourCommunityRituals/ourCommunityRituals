@@ -105,8 +105,9 @@ export function parseInvariants(yaml) {
       out.push(cur);
       continue;
     }
-    const kv = /^ {4}(name|title|status|group): (.+?)\s*$/.exec(line);
-    if (cur && kv) cur[kv[1]] = kv[2].replace(/^"(.*)"$/, '$1');
+    const kv = /^ {4}(name|title|status|group): (.*)$/.exec(line);
+    const value = kv?.[2].trim();
+    if (cur && value) cur[kv[1]] = value.replace(/^"(.*)"$/, '$1');
   }
   return out;
 }

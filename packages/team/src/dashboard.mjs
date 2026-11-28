@@ -7,15 +7,35 @@ import { rollup, EXCLUDED_ROLES } from './cost.mjs';
 import { rung } from './trust.mjs';
 import { history } from './evals.mjs';
 
-// Room log line: "<date> <name> -> <name|room>: <text>"
-const ROOM_RE = /^(\d{4}-\d{2}-\d{2}\S*)\s+(.+?)\s+->\s+(.+?):\s+(.*)$/;
+// Room log line: "<date> <name> -> <name|room>: <text>". Parsed by string
+// search, not one regex: a regex with several lazy groups backtracks
+// polynomially on a long line.
+const DATE_RE = /^\d{4}-\d{2}-\d{2}\S*$/;
+
+/** One room log line as an entry, or null. */
+export function parseRoomLine(line) {
+  const s = line.trim();
+  const sp = s.search(/\s/);
+  if (sp === -1 || !DATE_RE.test(s.slice(0, sp))) return null;
+  const rest = s.slice(sp).trim();
+  const arrow = rest.indexOf(' -> ');
+  if (arrow === -1) return null;
+  const from = rest.slice(0, arrow).trim();
+  const after = rest.slice(arrow + 4);
+  const colon = after.indexOf(': ');
+  if (colon === -1) return null;
+  const to = after.slice(0, colon).trim();
+  const body = after.slice(colon + 2).trim();
+  if (!from || !to || !body) return null;
+  return { date: s.slice(0, sp), from, to, text: body };
+}
 
 /** Parse the Team room log into entries; other lines are skipped. */
 export function parseRoomLog(text) {
   const out = [];
   for (const line of text.split('\n')) {
-    const m = ROOM_RE.exec(line.trim());
-    if (m) out.push({ date: m[1], from: m[2], to: m[3], text: m[4] });
+    const e = parseRoomLine(line);
+    if (e) out.push(e);
   }
   return out;
 }

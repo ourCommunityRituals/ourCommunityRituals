@@ -123,3 +123,10 @@ describe('parseMemoryDecisions, exact edges', () => {
     expect(m.decisions).toEqual([]);
   });
 });
+
+describe('parseInvariants, field values', () => {
+  it('reads a field only at exactly four spaces, trims it, and strips only whole quotes', () => {
+    const yaml = 'invariants:\n  - id: 3\n      name: nested\n    title: "a" b  \n    status:   \n    group: "g"\n';
+    expect(parseInvariants(yaml)).toEqual([{ id: 3, name: null, title: '"a" b', status: null, group: 'g' }]);
+  });
+});
