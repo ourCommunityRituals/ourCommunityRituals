@@ -10,7 +10,7 @@ Eight levels, each its own pull request with tests and docs. Full design:
 | 3 | Metrics | Shipped (hub #100) | Counters and histograms to Workers Analytics Engine, guarded labels, read-side people floor ([METRICS.md](METRICS.md)); OSE's cost line becomes a metric next |
 | 4 | Traces | Shipped (hub #101) | W3C `traceparent` between OCR Workers, OCR-hosts-only propagation, fixed span lines ([TRACES.md](TRACES.md)) |
 | 5 | Correlation | Shipped (hub #103, library); console next | Trace trees from logs and spans, rollups by any view dimension with tier joined at view time and people floored ([CORRELATION.md](CORRELATION.md)) |
-| 6 | Synthetic checks | Planned | API, multi-step and browser checks on staging, marked synthetic |
+| 6 | Synthetic checks | Shipped (hub #104) | API, multi-step and browser checks on staging, marked synthetic, secrets by env name ([SYNTHETICS.md](SYNTHETICS.md)) |
 | 7 | SLOs | This release | Journeys, targets and error budgets as code; client targets only stricter ([SLOS.md](SLOS.md)) |
 | 8 | Alerts | Next | Rules as code, burn-rate alerts, Linear and email routes |
 
