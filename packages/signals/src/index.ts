@@ -8,6 +8,7 @@
  * Level 5: correlation of logs and spans by trace, and rollups by any view dimension.
  * Level 6: synthetic checks (api, multi-step, browser) against OCR's own staging hosts.
  * Level 7: SLOs as code, error budgets and burn rates.
+ * Level 8: alert rules as code (burn, threshold, check) with never-who messages.
  * Rules and how-to: packages/signals/docs/.
  */
 
@@ -90,3 +91,18 @@ export type {
 } from './synthetics';
 export { burnRate, evaluateSlo, targetFor, validateSlos, DEFAULT_WINDOW_DAYS } from './slo';
 export type { SloSpec, SloStatus } from './slo';
+export { createAlerter, validateRules, DEFAULT_BURN_WINDOWS } from './alerts';
+export type {
+  Alert,
+  Alerter,
+  AlerterOptions,
+  AlerterStats,
+  AlertRule,
+  BurnRule,
+  BurnWindow,
+  CheckRule,
+  Route,
+  RuleInput,
+  Severity,
+  ThresholdRule,
+} from './alerts';
