@@ -1,4 +1,4 @@
-import { hasRemoteImage, isAddress } from './checks';
+import { hasRemoteContent, isAddress, safeUnsubscribeUrl } from './checks';
 import { hourIn, isQuietHour } from './quiet-hours';
 import type {
   ConsentStore,
@@ -23,7 +23,7 @@ const SENDER_CODE = /^E_[A-Z0-9_]+$/;
  * OCR-docs docs/standards/OCR_STANDARD_messaging.md).
  *
  * Refuses, in order: an anonymous recipient, a bad address or time zone, no
- * consent record for this kind, an under-18, a remote image, a broadcast with
+ * consent record for this kind, an under-18, remote content (an image or anything else that loads from elsewhere), a broadcast with
  * no human approval or no https one-click unsubscribe, and quiet hours. It
  * adds the unsubscribe headers itself and sends nothing else: no IP, no device
  * id, no location, no tracking.
@@ -48,23 +48,26 @@ export function createMessenger(options: MessengerOptions) {
     if (!record || !record.granted) return refuse('no_consent');
     if (!record.adult) return refuse('not_adult');
 
-    if (message.html && hasRemoteImage(message.html)) {
-      return refuse('remote_image');
+    if (message.html && hasRemoteContent(message.html)) {
+      return refuse('remote_content');
     }
 
     const headers: Record<string, string> = {};
     if (message.kind === 'broadcast') {
       if (!message.approvedBy) return refuse('broadcast_needs_approval');
-      if (!message.unsubscribeUrl || !message.unsubscribeUrl.startsWith('https://')) {
-        return refuse('broadcast_needs_https_unsubscribe');
-      }
-      headers['List-Unsubscribe'] = `<${message.unsubscribeUrl}>`;
+      const unsubscribe = message.unsubscribeUrl ? safeUnsubscribeUrl(message.unsubscribeUrl) : null;
+      if (!unsubscribe) return refuse('broadcast_needs_https_unsubscribe');
+      headers['List-Unsubscribe'] = `<${unsubscribe}>`;
       headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click';
       headers['Precedence'] = 'bulk';
     }
 
     // Only a sign-in link the person just asked for may arrive in quiet hours.
-    const mayInterrupt = message.kind === 'transactional' && message.requestedByRecipient === true;
+    // Both must be said: a confirmation or receipt never qualifies.
+    const mayInterrupt =
+      message.kind === 'transactional' &&
+      message.purpose === 'sign_in_link' &&
+      message.requestedByRecipient === true;
     if (isQuietHour(hour) && !mayInterrupt) return refuse('quiet_hours');
 
     const email: OutgoingEmail = {
