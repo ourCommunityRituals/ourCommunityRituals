@@ -224,6 +224,21 @@ describe('quiet hours', () => {
     expect((await messenger.send({ ...base, timeZone: 'Asia/Tokyo' })).ok).toBe(true);
   });
 
+  it('checks the clock after the consent lookup, not before it', async () => {
+    // 2026-12-05 02:59:59 UTC is 8:59:59 PM in Chicago. The lookup takes two seconds.
+    let clock = new Date('2026-12-05T02:59:59Z').getTime();
+    const sender: Sender = { send: vi.fn(async () => ({ messageId: 'm1' })) };
+    const consent = {
+      get: vi.fn(async () => {
+        clock += 2000;
+        return { granted: true, adult: true };
+      }),
+    };
+    const messenger = createMessenger({ sender, consent, now: () => new Date(clock) });
+    expect(await messenger.send(base)).toEqual({ ok: false, reason: 'quiet_hours' });
+    expect(sender.send).not.toHaveBeenCalled();
+  });
+
   it('refuses a time zone it does not know', async () => {
     const { messenger } = setup();
     expect(await messenger.send({ ...base, timeZone: 'Mars/Olympus' })).toEqual({

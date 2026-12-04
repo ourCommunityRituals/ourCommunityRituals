@@ -90,6 +90,18 @@ describe('hasRemoteContent', () => {
     expect(hasRemoteContent(html)).toBe(false);
   });
 
+  it('answers repeated srcset and repeated allowed src quickly', () => {
+    for (const hostile of [
+      `<img ${'srcset=a.png '.repeat(50_000)}>`,
+      `<img ${'src=cid:x '.repeat(50_000)}>`,
+      `<img src="${'srcset=a.png '.repeat(50_000)}">`,
+    ]) {
+      const t = Date.now();
+      hasRemoteContent(hostile);
+      expect(Date.now() - t).toBeLessThan(500);
+    }
+  });
+
   it('answers a hostile string quickly', () => {
     const hostile = '<img src '.repeat(50_000) + '<img '.repeat(50_000) + '>';
     const t = Date.now();
