@@ -20,11 +20,13 @@ export interface Message {
   from: string;
   subject: string;
   text: string;
-  /** Optional. Remote images are refused: they are how opens are tracked. */
+  /** Optional. Anything that loads from elsewhere is refused: it is how opens are tracked. */
   html?: string;
   /** The reader's IANA time zone, for quiet hours (for example America/Chicago). */
   timeZone: string;
-  /** Transactional only: the person just asked for this (a sign-in link). */
+  /** What this message is for. `sign_in_link` is the only purpose that can pass quiet hours. */
+  purpose?: 'sign_in_link';
+  /** Transactional only: the person just asked for this. With `purpose: 'sign_in_link'`, passes quiet hours. */
   requestedByRecipient?: boolean;
   /** Broadcast only: an opaque id of the human who approved this send. */
   approvedBy?: string;
@@ -64,7 +66,7 @@ export type RefusalReason =
   | 'invalid_time_zone'
   | 'no_consent'
   | 'not_adult'
-  | 'remote_image'
+  | 'remote_content'
   | 'broadcast_needs_approval'
   | 'broadcast_needs_https_unsubscribe'
   | 'quiet_hours';

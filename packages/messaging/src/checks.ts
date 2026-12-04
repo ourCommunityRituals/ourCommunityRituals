@@ -26,15 +26,29 @@ function skipSpaces(text: string, from: number): number {
   return i;
 }
 
+/** Tags and attributes that load something from elsewhere, or can hide a loader. */
+const LOADERS = [
+  '<link', '<video', '<audio', '<source', '<iframe', '<embed', '<object', '<svg', '<script',
+  '<style', '<input', '<image', '<base', 'url(', '@import', 'background=', 'poster=',
+];
+
 /**
- * True when the html has an image that loads from elsewhere (`src` or `srcset`
- * pointing at http:, https: or //). That is how an open is tracked. Images
- * that carry their own data (`data:`, `cid:`) are not remote. It errs toward
- * refusing: a tag with no closing `>` is checked to the end of the text, and
- * `src=http` written inside another attribute's text is also flagged.
+ * True when the html could load anything from elsewhere, which is how an open
+ * is tracked. Written as an allowlist and failing closed:
+ *
+ * - tags and attributes that load things (`LOADERS`) are refused outright;
+ * - an `<img>` may carry only a `cid:` or `data:image/` source, so a remote
+ *   URL is refused however it is spelled, and a tag containing `&` (an entity
+ *   such as `&#58;` that a mail client would decode) is refused;
+ * - `srcset` is refused, and so is any backslash (a CSS escape can hide `url(`).
+ *
+ * A tag with no closing `>` is checked to the end of the text.
  */
-export function hasRemoteImage(html: string): boolean {
+export function hasRemoteContent(html: string): boolean {
   const lower = html.toLowerCase();
+  if (lower.includes('\\')) return true;
+  for (const token of LOADERS) if (lower.includes(token)) return true;
+
   let from = 0;
   for (;;) {
     const start = lower.indexOf('<img', from);
@@ -44,22 +58,46 @@ export function hasRemoteImage(html: string): boolean {
     // The next search starts after this tag, so no text is scanned twice.
     from = end === -1 ? lower.length : end + 1;
 
+    if (tag.includes('&')) return true;
+
     let at = 0;
     for (;;) {
       const found = tag.indexOf('src', at);
       if (found === -1) break;
       at = found + 3;
-      const isSet = tag.startsWith('set', at);
-      let i = skipSpaces(tag, isSet ? at + 3 : at);
+      if (tag.startsWith('set', at)) return true;
+      let i = skipSpaces(tag, at);
       if (tag[i] !== '=') continue;
       i = skipSpaces(tag, i + 1);
       if (tag[i] === '"' || tag[i] === "'") i = skipSpaces(tag, i + 1);
       const value = tag.slice(i);
-      if (isSet ? value.includes('//') : startsRemote(value)) return true;
+      if (!value.startsWith('cid:') && !value.startsWith('data:image/')) return true;
     }
   }
 }
 
-function startsRemote(value: string): boolean {
-  return value.startsWith('http:') || value.startsWith('https:') || value.startsWith('//');
+const UNSUBSCRIBE_MAX = 2000;
+
+/**
+ * Parses an unsubscribe link and returns the normalised https URL, or null if
+ * it cannot safely sit inside a List-Unsubscribe header: not https, no real
+ * host, a login in it, too long, or any space, control character or angle
+ * bracket in what was given.
+ */
+export function safeUnsubscribeUrl(value: string): string | null {
+  if (value.length > UNSUBSCRIBE_MAX) return null;
+  for (const ch of value) {
+    const code = ch.charCodeAt(0);
+    if (code <= 0x20 || code === 0x7f || ch === '<' || ch === '>' || ch === '"') return null;
+  }
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:') return null;
+  if (!url.hostname.includes('.')) return null;
+  if (url.username !== '' || url.password !== '') return null;
+  return url.href;
 }

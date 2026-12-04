@@ -78,16 +78,29 @@ describe('consent', () => {
 });
 
 describe('no tracking', () => {
+  it('refuses an image written with an entity a mail client would decode', async () => {
+    const { messenger, sender } = setup();
+    const html = '<img src="https&#58;//pixel.example.net/o.gif">';
+    expect(await messenger.send({ ...base, html })).toEqual({ ok: false, reason: 'remote_content' });
+    expect(sender.send).not.toHaveBeenCalled();
+  });
+
+  it('refuses a style that loads from elsewhere', async () => {
+    const { messenger } = setup();
+    const html = '<div style="background:url(https://p.example.net/o.gif)">x</div>';
+    expect(await messenger.send({ ...base, html })).toEqual({ ok: false, reason: 'remote_content' });
+  });
+
   it('refuses a remote image', async () => {
     const { messenger } = setup();
     const html = '<p>Hi</p><img src="https://pixel.example.net/o.gif" width="1" height="1">';
-    expect(await messenger.send({ ...base, html })).toEqual({ ok: false, reason: 'remote_image' });
+    expect(await messenger.send({ ...base, html })).toEqual({ ok: false, reason: 'remote_content' });
   });
 
   it('refuses a protocol-relative remote image', async () => {
     const { messenger } = setup();
     const html = '<img src=//pixel.example.net/o.gif>';
-    expect(await messenger.send({ ...base, html })).toEqual({ ok: false, reason: 'remote_image' });
+    expect(await messenger.send({ ...base, html })).toEqual({ ok: false, reason: 'remote_content' });
   });
 
   it('sends plain html without images, and leaves links exactly as written', async () => {
@@ -136,6 +149,19 @@ describe('broadcasts', () => {
     ).toEqual({ ok: false, reason: 'broadcast_needs_https_unsubscribe' });
   });
 
+  it.each([
+    'https://',
+    'https://oursharedevents.com/u/1>, <https://evil.example.net/x',
+    'https://oursharedevents.com/u/1\r\nBcc: x@example.org',
+  ])('refuses an unsubscribe link that is malformed or could split the header: %j', async (url) => {
+    const { messenger, sender } = setup();
+    expect(await messenger.send({ ...broadcast, unsubscribeUrl: url })).toEqual({
+      ok: false,
+      reason: 'broadcast_needs_https_unsubscribe',
+    });
+    expect(sender.send).not.toHaveBeenCalled();
+  });
+
   it('adds one-click unsubscribe headers and nothing else', async () => {
     const { messenger, sent } = setup();
     await messenger.send(broadcast);
@@ -162,8 +188,29 @@ describe('quiet hours', () => {
 
   it('lets a sign-in link the person just asked for through', async () => {
     const { messenger } = setup({ granted: true, adult: true }, NIGHT);
-    const result = await messenger.send({ ...base, requestedByRecipient: true });
+    const result = await messenger.send({
+      ...base,
+      purpose: 'sign_in_link',
+      requestedByRecipient: true,
+    });
     expect(result.ok).toBe(true);
+  });
+
+  it('still holds a confirmation or receipt the person triggered, at night', async () => {
+    const { messenger, sender } = setup({ granted: true, adult: true }, NIGHT);
+    expect(await messenger.send({ ...base, requestedByRecipient: true })).toEqual({
+      ok: false,
+      reason: 'quiet_hours',
+    });
+    expect(sender.send).not.toHaveBeenCalled();
+  });
+
+  it('holds a sign-in message the person did not ask for, at night', async () => {
+    const { messenger } = setup({ granted: true, adult: true }, NIGHT);
+    expect(await messenger.send({ ...base, purpose: 'sign_in_link' })).toEqual({
+      ok: false,
+      reason: 'quiet_hours',
+    });
   });
 
   it('sends at 9 AM in the reader\'s zone', async () => {

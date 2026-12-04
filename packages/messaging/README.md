@@ -8,10 +8,11 @@ product sends email today.
 ## What the gate refuses
 
 In this order: an anonymous recipient, a bad address or time zone, no consent
-record for this kind, someone under 18, a remote image (how opens are tracked),
+record for this kind, someone under 18, remote content (an image or anything else that loads from elsewhere, which is how opens are tracked; plain text is the default),
 a broadcast with no human approver or no https one-click unsubscribe link, and
 anything between 9 PM and 8 AM in the reader's time zone. Only a sign-in link
-the person just asked for may arrive in quiet hours; a broadcast never does.
+the person just asked for (`purpose: 'sign_in_link'` and `requestedByRecipient: true`,
+both) may arrive in quiet hours; a broadcast never does.
 
 It sends only `to`, `from`, `subject`, `text`, optional `html` and its own
 headers. No IP, device id or location can ride along, and it rewrites no links.
