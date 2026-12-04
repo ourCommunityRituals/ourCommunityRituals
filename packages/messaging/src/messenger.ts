@@ -37,9 +37,8 @@ export function createMessenger(options: MessengerOptions) {
       return refuse('invalid_address');
     }
 
-    let hour: number;
     try {
-      hour = hourIn(message.timeZone, now());
+      hourIn(message.timeZone, now());
     } catch {
       return refuse('invalid_time_zone');
     }
@@ -68,7 +67,9 @@ export function createMessenger(options: MessengerOptions) {
       message.kind === 'transactional' &&
       message.purpose === 'sign_in_link' &&
       message.requestedByRecipient === true;
-    if (isQuietHour(hour) && !mayInterrupt) return refuse('quiet_hours');
+    // Read the clock now, not before the consent lookup: that lookup can take
+    // long enough to cross 9 PM.
+    if (isQuietHour(hourIn(message.timeZone, now())) && !mayInterrupt) return refuse('quiet_hours');
 
     const email: OutgoingEmail = {
       to: message.to,

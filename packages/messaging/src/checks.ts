@@ -70,8 +70,8 @@ export function hasRemoteContent(html: string): boolean {
       if (tag[i] !== '=') continue;
       i = skipSpaces(tag, i + 1);
       if (tag[i] === '"' || tag[i] === "'") i = skipSpaces(tag, i + 1);
-      const value = tag.slice(i);
-      if (!value.startsWith('cid:') && !value.startsWith('data:image/')) return true;
+      // startsWith at an offset: no copy of the rest of the tag for each match.
+      if (!tag.startsWith('cid:', i) && !tag.startsWith('data:image/', i)) return true;
     }
   }
 }
