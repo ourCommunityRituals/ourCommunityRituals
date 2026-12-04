@@ -252,6 +252,15 @@ jobs:
       - name: 'Quality — vitest (@ocr/signals)'
         run: pnpm signals:test
 
+      # ── Quality: @ocr/messaging (the one gate for OCR messages) ──
+      # Rules: OCR-docs OCR_STANDARD_messaging.md. The never-anonymous invariant
+      # (tests/never-anonymous.invariant.test.ts) runs in this suite.
+      - name: 'Quality — TypeScript (@ocr/messaging)'
+        run: pnpm messaging:typecheck
+
+      - name: 'Quality — vitest (@ocr/messaging)'
+        run: pnpm messaging:test
+
       # ── Quality: @ocr/team (the agent team's own tooling, OCR-245..247) ──
       # Graph builder, per-role tool manifest, eval scorer and score history.
       # The two checks after the tests run the real files: the public knowledge
