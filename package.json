@@ -23,6 +23,8 @@
     "ui:contrast": "pnpm --filter @ocr/ui contrast",
     "signals:test": "pnpm --filter @ocr/signals test",
     "signals:typecheck": "pnpm --filter @ocr/signals typecheck",
+    "messaging:test": "pnpm --filter @ocr/messaging test",
+    "messaging:typecheck": "pnpm --filter @ocr/messaging typecheck",
     "team:test": "pnpm --filter @ocr/team test",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
