@@ -1,3 +1,4 @@
+import { hasRemoteImage, isAddress } from './checks';
 import { hourIn, isQuietHour } from './quiet-hours';
 import type {
   ConsentStore,
@@ -15,9 +16,6 @@ export interface MessengerOptions {
   now?: () => Date;
 }
 
-const ADDRESS = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
-/** An image that loads from elsewhere tells the sender when the mail was opened. */
-const REMOTE_IMAGE = /<img\b[^>]*\bsrc\s*=\s*["']?\s*(?:https?:)?\/\//i;
 const SENDER_CODE = /^E_[A-Z0-9_]+$/;
 
 /**
@@ -35,7 +33,7 @@ export function createMessenger(options: MessengerOptions) {
 
   async function send(message: Message): Promise<SendResult> {
     if (message.side !== 'named') return refuse('anonymous_side');
-    if (!ADDRESS.test(message.to) || !ADDRESS.test(message.from)) {
+    if (!isAddress(message.to) || !isAddress(message.from)) {
       return refuse('invalid_address');
     }
 
@@ -50,7 +48,7 @@ export function createMessenger(options: MessengerOptions) {
     if (!record || !record.granted) return refuse('no_consent');
     if (!record.adult) return refuse('not_adult');
 
-    if (message.html && REMOTE_IMAGE.test(message.html)) {
+    if (message.html && hasRemoteImage(message.html)) {
       return refuse('remote_image');
     }
 
