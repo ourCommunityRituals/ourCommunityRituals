@@ -12,9 +12,11 @@ import {
   EXCLUDED_REPOS,
   allowedWrite,
   buildFiles,
+  isBotOwned,
   isRelevant,
   logLine,
   planBump,
+  preflightProblem,
   prBody,
   prTitle,
   signJwt,
@@ -26,10 +28,12 @@ import {
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const sha = (n) => String(n).padStart(40, '0');
-const cmp = (n, files, status = 'ahead') => ({
+// files are attributed to the FIRST commit unless commitFiles says otherwise
+const cmp = (n, files, status = 'ahead', commitFiles) => ({
   status,
   commits: Array.from({ length: n }, (_, i) => sha(i + 1)),
   files,
+  commitFiles: commitFiles ?? { [sha(1)]: files },
 });
 const spoke = { repo: 'ourAirwaves' };
 const UI = ['packages/ui/a.ts'];
@@ -76,11 +80,43 @@ test('a gate change in the range: stop on the commit before it, never cross it',
   assert.equal(far.gateChanged, false);
 });
 
-test('when the first commit after the pin changes the gate, open the PR and say so', () => {
+test('when the first commit after the pin changes the gate, the PR is exactly that commit and says so', () => {
   const p = planBump({ spoke, compare: cmp(4, UI), maxStep: 25, gateCommits: new Set([sha(1)]) });
   assert.equal(p.action, 'pr');
+  assert.equal(p.target, sha(1));
+  assert.equal(p.remaining, 3);
   assert.equal(p.gateChanged, true);
+  // a second gate change inside the same step is never swept in
+  const two = planBump({ spoke, compare: cmp(9, UI), maxStep: 25, gateCommits: new Set([sha(1), sha(3)]) });
+  assert.equal(two.target, sha(1));
   assert.match(prBody({ repo: 'ourAirwaves', pin: sha(0), ...p, files: UI }), /human vendoring PR needed/);
+});
+
+test('a range the compare API cut off is reported, never planned', () => {
+  const cut = planBump({ spoke, compare: { ...cmp(250, UI), truncated: true, total: 400 }, maxStep: 25 });
+  assert.equal(cut.action, 'skip');
+  assert.match(cut.reason, /step by hand/);
+  assert.equal(cut.behind, 400);
+});
+
+test('relevance is judged on the step itself, and an empty step is skipped past, never stuck', () => {
+  const other = ['packages/flags/x.ts'];
+  // consumed change only at commit 40 of 60: the step stretches to include it
+  const late = planBump({ spoke, compare: cmp(60, [...other, ...UI], 'ahead', { [sha(1)]: other, [sha(40)]: UI }), maxStep: 25 });
+  assert.equal(late.action, 'pr');
+  assert.equal(late.target, sha(40));
+  // consumed change only beyond what the files of this step show: nothing to open
+  const none = planBump({ spoke, compare: cmp(60, other, 'ahead', { [sha(1)]: other }), maxStep: 25 });
+  assert.equal(none.action, 'none');
+});
+
+test('an existing bump branch is the bot\'s own only if the app signed its tip', () => {
+  const tip = { message: 'Bump the hub pin to abc1234', committer: { name: 'pin-bot[bot]' }, verification: { verified: true } };
+  assert.equal(isBotOwned(tip, 'pin-bot'), true);
+  assert.equal(isBotOwned({ ...tip, verification: { verified: false } }, 'pin-bot'), false);
+  assert.equal(isBotOwned({ ...tip, committer: { name: 'someone' } }, 'pin-bot'), false);
+  assert.equal(isBotOwned({ ...tip, message: 'anything' }, 'pin-bot'), false);
+  assert.equal(isBotOwned({ message: 'Bump the hub pin to x' }, 'pin-bot'), false);
 });
 
 test('the bot may write exactly one path: .ocr-hub-ref', () => {
@@ -140,6 +176,12 @@ test('the app token request is narrowed and can never name the private findings 
   assert.throws(() => tokenRequestBody([]), /at least one/);
   assert.ok(EXCLUDED_REPOS.includes('ocr-security'));
   assert.throws(() => tokenRequestBody(['ourAirwaves', 'ocr-security']), /never installed/);
+  // a dry run asks for read access only
+  assert.deepEqual(tokenRequestBody(['ourAirwaves'], { readOnly: true }).permissions, {
+    contents: 'read',
+    pull_requests: 'read',
+    metadata: 'read',
+  });
 });
 
 test('the app JWT is RS256, short-lived and verifies against the public key', () => {
@@ -181,4 +223,17 @@ test('the workflow runs only on schedule and dispatch, with read-only default to
   assert.ok(workflowProblems(text.replace('schedule:', 'pull_request_target:')).length > 0);
   assert.ok(workflowProblems(text.replace('environment: pin-bot', '')).length > 0);
   assert.ok(workflowProblems(`${text}\n      - uses: some/action@v4\n`).length > 0, 'unpinned action');
+});
+
+test('preflight: a spoke whose default branch is not protected is skipped and fails the run', () => {
+  assert.equal(preflightProblem({ name: 'main', protected: true }), null);
+  assert.match(preflightProblem({ name: 'main', protected: false }), /not protected/);
+  assert.match(preflightProblem(null), /not readable/);
+  assert.match(preflightProblem({ name: 'main' }), /not protected/);
+});
+
+test('CODEOWNERS routes the bot, its workflow and its config to the code owner', () => {
+  const owners = readFileSync(join(HERE, '..', '..', '..', '.github', 'CODEOWNERS'), 'utf8');
+  assert.match(owners, /^\/scripts\/ci\/pin-bump\/\s+@mzdano/m);
+  assert.match(owners, /^\/\.github\/workflows\/pin-bump\.yml\s+@mzdano/m);
 });
