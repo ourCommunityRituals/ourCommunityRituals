@@ -33,15 +33,16 @@ runs:
       run: |
         # The value is assembled at run time so this file holds no contiguous
         # AWS-key string for the real gate to flag.
-        # detect-secrets scans tracked files, so the file is staged for the run.
-        printf 'AKIA%s\n' 'IOSFODNN7EXAMPLE' > _selftest_secret.md
-        git add _selftest_secret.md
+        # detect-secrets scans tracked files, so the file is staged for the run. Its name
+        # imitates the baseline on purpose: excludes must match a whole path only.
+        printf 'AKIA%s\n' 'IOSFODNN7EXAMPLE' > _selftest.secrets.baseline.txt
+        git add _selftest.secrets.baseline.txt
         set +e
         python "$GATE"
         rc=$?
         set -e
-        git rm -q --cached _selftest_secret.md
-        rm -f _selftest_secret.md
+        git rm -q --cached _selftest.secrets.baseline.txt
+        rm -f _selftest.secrets.baseline.txt
         if [ "$rc" -eq 0 ]; then
           echo "::error::secret scanner did NOT catch a planted AWS key - the gate is vacuous"
           exit 1

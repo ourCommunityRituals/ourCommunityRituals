@@ -45,6 +45,7 @@ baseline a value that is actually a live credential; rotate it instead).
 """
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -56,9 +57,20 @@ BASELINE_PATH = os.environ.get("SCAN_BASELINE_FILE", ".secrets.baseline")
 # re-flagged). Everything else — including tests/ — is scanned: a real secret
 # pasted into a test file must still fail, while the known test fakes live in
 # the committed baseline.
-EXCLUDES = [
-    r"\.secrets\.baseline",
-] + [p for p in os.environ.get("SCAN_EXTRA_EXCLUDES", "").split(",") if p.strip()]
+def _anchored(pattern):
+    """Whole-path match only: an unanchored pattern would skip any path that
+    merely contains it (x.secrets.baseline.txt, evil/pnpm-lock.yaml.js)."""
+    return "^(?:" + pattern + ")$"
+
+
+_extra = [p.strip() for p in os.environ.get("SCAN_EXTRA_EXCLUDES", "").split(",")]
+if any(not p for p in _extra) and os.environ.get("SCAN_EXTRA_EXCLUDES", "").strip():
+    print("::error::empty exclude pattern in SCAN_EXTRA_EXCLUDES", file=sys.stderr)
+    sys.exit(1)
+
+EXCLUDES = [_anchored(re.escape(os.path.normpath(BASELINE_PATH)))] + [
+    _anchored(p) for p in _extra if p
+]
 
 
 def pairs(doc):
