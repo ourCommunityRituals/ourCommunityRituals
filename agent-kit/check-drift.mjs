@@ -9,7 +9,7 @@
 // 1 = a file differs or is missing (the names are printed, never contents); 2 = bad usage.
 
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -20,6 +20,11 @@ export function compareKit(hubDir, vendoredDir) {
   const problems = [];
   for (const name of readdirSync(hubDir).sort()) {
     if (HUB_ONLY.has(name)) continue;
+    // Flat folders only. A nested folder would need a recursive compare, so refuse rather than skip it.
+    if (statSync(join(hubDir, name)).isDirectory()) {
+      problems.push(`nested folder not supported: ${name}`);
+      continue;
+    }
     const theirs = join(vendoredDir, name);
     if (!existsSync(theirs)) {
       problems.push(`missing: ${name}`);

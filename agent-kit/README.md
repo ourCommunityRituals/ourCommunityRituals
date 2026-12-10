@@ -8,10 +8,9 @@ and proves in CI that the copy is byte-identical to this one.
 | Folder | What | Where it came from |
 | --- | --- | --- |
 | `policy-gate/` | The Claude Code PreToolUse hook that blocks workstation deploys, production changes, secret writes, force pushes, admin merges and credential reads; its 542-case suite; its case lock; and the lock script | ourSharedEvents `.claude/hooks/` at OSE commit `3a846a7` (the three gate files are byte-for-byte copies; `lock-cases.mjs` is OSE's `scripts/hardening/lock-hook-cases.mjs` with only the file locations changed) |
-| `check-drift.mjs` | Fails when a repo's vendored copy differs from this one | new |
+| `check-drift.mjs` | Fails when a repo's vendored copy differs from this one. Kit folders are flat; a nested folder is refused (it would need a recursive compare) | new |
 
-Not here yet: the sync skill (follow-up PR), and a place for a repo's own extra rules (the gate has no
-overlay hook point today; adding one means editing the gate, so it needs its own reviewed change).
+Not here yet: the sync skill (follow-up PR, written against the eight rungs of `OCR_STANDARD_reconciliationLoop` section 0; method: count the numbered list there), and a place for a repo's own extra rules. The gate has no overlay hook point on purpose: a repo-specific rule needs its own reviewed change to the gate, so nobody keeps a local fork.
 
 ## Rules
 

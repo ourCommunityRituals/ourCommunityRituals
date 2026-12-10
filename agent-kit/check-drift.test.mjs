@@ -1,7 +1,7 @@
 // Born-red tests for check-drift.mjs: identical passes; a changed, missing or extra-edited file fails.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, rmSync, writeFileSync, appendFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, appendFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -50,4 +50,14 @@ test('a missing file fails', () => {
 test('a bad kit name or no folder is a usage error, not a pass', () => {
   assert.equal(spawnSync(process.execPath, [CHECK], { encoding: 'utf8' }).status, 2);
   assert.equal(spawnSync(process.execPath, [CHECK, '--vendored', '/tmp', '--kit', '../x'], { encoding: 'utf8' }).status, 2);
+});
+test('the hub kit folder is flat: a nested folder is refused, never skipped', async () => {
+  const { compareKit } = await import('./check-drift.mjs');
+  const hub = mkdtempSync(join(tmpdir(), 'kit-hub-'));
+  try {
+    mkdirSync(join(hub, 'nested'));
+    assert.deepEqual(compareKit(hub, hub), ['nested folder not supported: nested']);
+  } finally {
+    rmSync(hub, { recursive: true, force: true });
+  }
 });

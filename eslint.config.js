@@ -30,6 +30,10 @@ export default tseslint.config(
       // Retired code kept for reference (archive/self-hosted-runner). It is not a workspace
       // package, so CI does not install its dependencies and type-aware lint cannot run on it.
       'archive/**',
+      // Byte-for-byte copies of ourSharedEvents' policy gate and its suite (agent-kit/README.md).
+      // They are linted under OSE's rules there; editing them here would break the drift check.
+      'agent-kit/policy-gate/policy-gate.mjs',
+      'agent-kit/policy-gate/policy-gate.test.mjs',
       // WIP git worktrees: each holds a full checkout, not source of this repo.
       '**/.claude/worktrees/**',
       // The design system's two GENERATED artifacts only. `tokens.css` is emitted by
