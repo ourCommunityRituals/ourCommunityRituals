@@ -32,5 +32,7 @@ jobs:
         run: node agent-kit/policy-gate/lock-cases.mjs --check
       - name: Drift check (born-red tests)
         run: node --test agent-kit/check-drift.test.mjs
+      - name: Pin-bump bot decisions and workflow guard (born-red tests)
+        run: node --test scripts/ci/pin-bump/pin-bump.test.mjs
       - name: Hub copy is its own vendored copy (drift check exits 0)
         run: node agent-kit/check-drift.mjs --vendored agent-kit/policy-gate

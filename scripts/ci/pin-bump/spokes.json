@@ -1,0 +1,14 @@
+{
+  "hub": "ourCommunityRituals/ourCommunityRituals",
+  "org": "ourCommunityRituals",
+  "staleLimit": 30,
+  "spokes": [
+    "OCR-docs",
+    "ourAirwaves",
+    "ourEventRings",
+    "ourSharedGames",
+    "ourSharedMagnets",
+    "ourSharedPulse",
+    "ourSharedRecords"
+  ]
+}

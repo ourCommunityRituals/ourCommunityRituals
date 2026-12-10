@@ -1,0 +1,53 @@
+# Weekly hub-pin bump bot (OCR-337). Opens at most one small DRAFT PR per spoke that moves
+# `.ocr-hub-ref` forward by one line. It never merges, approves or enables auto-merge.
+#
+# Trust model (Jon's ten requirements; Matt: the secure approach, not the convenient one):
+# - Runs only on schedule or manual dispatch, from main. Never on pull_request, never on a fork.
+# - The default token is read-only. The GitHub App key lives only in the `pin-bot` environment
+#   (required reviewer: Matt; deployment branch: main), never in a repo-level secret.
+# - The key mints a one-hour installation token narrowed to the spoke repos: contents write,
+#   pull requests write, metadata read. No Workflows, Actions, Administration or Secrets permission.
+# - Dispatch defaults to a dry run that changes nothing.
+# Tests that keep this file honest: scripts/ci/pin-bump/pin-bump.test.mjs (workflowProblems).
+name: Hub pin bump
+
+on:
+  schedule:
+    - cron: '17 12 * * 1'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Plan only; change nothing'
+        type: boolean
+        default: true
+      max_step:
+        description: 'Most hub commits one bump may move a spoke'
+        default: '25'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pin-bump
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    name: Plan and open draft pin bumps
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: pin-bot
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Plan and open draft bumps
+        env:
+          HUB_TOKEN: ${{ github.token }}
+          PIN_BOT_APP_ID: ${{ vars.PIN_BOT_APP_ID }}
+          PIN_BOT_APP_KEY: ${{ secrets.PIN_BOT_APP_KEY }}
+          DRY_RUN: ${{ github.event_name == 'schedule' && 'false' || inputs.dry_run }}
+          MAX_STEP: ${{ inputs.max_step || '25' }}
+        run: node scripts/ci/pin-bump/run.mjs
