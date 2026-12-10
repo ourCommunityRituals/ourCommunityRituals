@@ -8,7 +8,8 @@ fall 65 hub commits behind again. Workflow: `.github/workflows/pin-bump.yml`. De
 - Reads each spoke's pin and compares it with hub `main`. Opens nothing if the pin is current, is not an
   ancestor of hub main, or no path a spoke consumes (`packages/ui/`, `packages/tokens/`, `agent-kit/`) changed.
 - Moves a spoke at most 25 commits per PR (`max_step`), so a big gap closes in steps that each meet the
-  design check. It never crosses a change to the policy gate; if the very first commit after the pin changes
+  design check. The one exception: the step stretches just far enough to include the first commit that changes a
+  consumed path, so a long quiet stretch cannot strand a spoke; it never stretches past a policy-gate change. It never crosses a change to the policy gate; if the very first commit after the pin changes
   the gate, it opens the PR and says "human vendoring PR needed", because the drift check will be red.
 - Staleness report on every run; the run goes red when a spoke is more than 30 commits behind or has no pin.
 
