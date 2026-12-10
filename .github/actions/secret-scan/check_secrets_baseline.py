@@ -48,7 +48,7 @@ import os
 import subprocess
 import sys
 
-BASELINE = os.environ.get("SECRETS_BASELINE", ".secrets.baseline")
+BASELINE_PATH = os.environ.get("SECRETS_BASELINE", ".secrets.baseline")
 
 # Kept in lockstep with the re-baseline command in this module's docstring.
 # OCR-docs is docs-only, so the sole exclude is the baseline file itself (a
@@ -86,8 +86,8 @@ def _emit_summary(line):
 
 
 def main():
-    if not os.path.exists(BASELINE):
-        print(f"::error::secret baseline not found at {BASELINE}", file=sys.stderr)
+    if not os.path.exists(BASELINE_PATH):
+        print(f"::error::baseline file not found at {BASELINE_PATH}", file=sys.stderr)
         return 1
 
     cmd = [sys.executable, "-m", "detect_secrets", "scan"]
@@ -104,7 +104,7 @@ def main():
         return 1
 
     current = json.loads(scan.stdout)
-    with open(BASELINE, encoding="utf-8") as fh:
+    with open(BASELINE_PATH, encoding="utf-8") as fh:
         baseline = json.load(fh)
 
     new = pairs(current) - pairs(baseline)
@@ -116,10 +116,18 @@ def main():
 
     if new:
         print(
-            f"::error::detect-secrets found secret(s) not present in {BASELINE}:"
+            f"::error::detect-secrets found {len(new)} new detection(s) not in {BASELINE_PATH}:"
         )
-        for path, hashed in sorted(new):
-            print(f"  NEW  {path}  ({hashed})")
+        # Print where and what kind, never the stored hash: a hash of a short
+        # secret can be guessed back, and CI logs on a public repo are public.
+        where = {}
+        for fname, entries in current.get("results", {}).items():
+            for entry in entries:
+                key = (fname.replace("\\", "/"), entry["hashed_secret"])
+                where.setdefault(key, (entry.get("line_number"), entry.get("type")))
+        for key in sorted(new):
+            line, kind = where.get(key, ("?", "?"))
+            print(f"  NEW  {key[0]}:{line}  ({kind})")
         print(
             "If these are false positives, re-baseline per the header of "
             ".github/actions/secret-scan/check_secrets_baseline.py and commit "
