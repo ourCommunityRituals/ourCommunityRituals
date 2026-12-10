@@ -1,0 +1,56 @@
+name: Secret scan (shared)
+description: >
+  Content gate for committed credentials. Fails only on a secret not already
+  accepted in the repo's .secrets.baseline, whatever the file is called. One copy
+  for every OCR repo; a repo calls it by the hub commit it pins.
+inputs:
+  baseline:
+    description: Path of the committed baseline file
+    default: .secrets.baseline
+  extra-excludes:
+    description: Comma-separated regexes of files to skip (generated or hash-only files such as lockfiles)
+    default: ''
+  self-test:
+    description: Plant a fake key first and require the scanner to catch it (a gate that cannot bite is not a gate)
+    default: 'true'
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: '3.11'
+    - name: Install detect-secrets
+      shell: bash
+      # Pinned so a scanner upgrade cannot silently reclassify a baseline.
+      run: pip install --disable-pip-version-check 'detect-secrets==1.5.0'
+    - name: Self-test, scanner must catch a planted secret
+      if: inputs.self-test == 'true'
+      shell: bash
+      env:
+        SECRETS_BASELINE: ${{ inputs.baseline }}
+        SECRETS_EXTRA_EXCLUDES: ${{ inputs.extra-excludes }}
+        GATE: ${{ github.action_path }}/check_secrets_baseline.py
+      run: |
+        # The value is assembled at run time so this file holds no contiguous
+        # AWS-key string for the real gate to flag.
+        # detect-secrets scans tracked files, so the file is staged for the run.
+        printf 'AKIA%s\n' 'IOSFODNN7EXAMPLE' > _selftest_secret.md
+        git add _selftest_secret.md
+        set +e
+        python "$GATE"
+        rc=$?
+        set -e
+        git rm -q --cached _selftest_secret.md
+        rm -f _selftest_secret.md
+        if [ "$rc" -eq 0 ]; then
+          echo "::error::secret scanner did NOT catch a planted AWS key - the gate is vacuous"
+          exit 1
+        fi
+        echo "OK: planted secret was caught (gate bites, exit $rc)."
+    - name: detect-secrets gate
+      shell: bash
+      env:
+        SECRETS_BASELINE: ${{ inputs.baseline }}
+        SECRETS_EXTRA_EXCLUDES: ${{ inputs.extra-excludes }}
+        GATE: ${{ github.action_path }}/check_secrets_baseline.py
+      run: python "$GATE"

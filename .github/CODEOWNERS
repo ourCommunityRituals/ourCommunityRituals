@@ -12,3 +12,5 @@
 /packages/ui/scripts/   @mzdano
 # Colours change only through CHANGING-COLORS.md (CLAUDE.md).
 /packages/tokens/       @mzdano
+# Accepting a secret into the baseline is a security decision.
+/.secrets.baseline     @mzdano
