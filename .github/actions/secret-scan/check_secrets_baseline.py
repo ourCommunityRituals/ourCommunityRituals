@@ -3,7 +3,7 @@
 check_secrets_baseline.py — committed-secret gate, shared copy in the hub.
 
 Origin: copied from OCR-docs `ocr-docs-brain/scripts/check_secrets_baseline.py`
-(OCR-130, itself a port of OSE-911). The one change: `SECRETS_EXTRA_EXCLUDES`
+(OCR-130, itself a port of OSE-911). The one change: `SCAN_EXTRA_EXCLUDES`
 (comma-separated regexes) lets a repo skip files that are generated or hold
 only hashes (a lockfile). The scanner, its pin and the baseline rule are the
 same. Used through the composite action in `.github/actions/secret-scan`.
@@ -48,7 +48,7 @@ import os
 import subprocess
 import sys
 
-BASELINE_PATH = os.environ.get("SECRETS_BASELINE", ".secrets.baseline")
+BASELINE_PATH = os.environ.get("SCAN_BASELINE_FILE", ".secrets.baseline")
 
 # Kept in lockstep with the re-baseline command in this module's docstring.
 # OCR-docs is docs-only, so the sole exclude is the baseline file itself (a
@@ -58,7 +58,7 @@ BASELINE_PATH = os.environ.get("SECRETS_BASELINE", ".secrets.baseline")
 # the committed baseline.
 EXCLUDES = [
     r"\.secrets\.baseline",
-] + [p for p in os.environ.get("SECRETS_EXTRA_EXCLUDES", "").split(",") if p.strip()]
+] + [p for p in os.environ.get("SCAN_EXTRA_EXCLUDES", "").split(",") if p.strip()]
 
 
 def pairs(doc):

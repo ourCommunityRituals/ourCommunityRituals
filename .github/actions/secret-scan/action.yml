@@ -27,8 +27,8 @@ runs:
       if: inputs.self-test == 'true'
       shell: bash
       env:
-        SECRETS_BASELINE: ${{ inputs.baseline }}
-        SECRETS_EXTRA_EXCLUDES: ${{ inputs.extra-excludes }}
+        SCAN_BASELINE_FILE: ${{ inputs.baseline }}
+        SCAN_EXTRA_EXCLUDES: ${{ inputs.extra-excludes }}
         GATE: ${{ github.action_path }}/check_secrets_baseline.py
       run: |
         # The value is assembled at run time so this file holds no contiguous
@@ -50,7 +50,7 @@ runs:
     - name: detect-secrets gate
       shell: bash
       env:
-        SECRETS_BASELINE: ${{ inputs.baseline }}
-        SECRETS_EXTRA_EXCLUDES: ${{ inputs.extra-excludes }}
+        SCAN_BASELINE_FILE: ${{ inputs.baseline }}
+        SCAN_EXTRA_EXCLUDES: ${{ inputs.extra-excludes }}
         GATE: ${{ github.action_path }}/check_secrets_baseline.py
       run: python "$GATE"
