@@ -1,0 +1,34 @@
+# The shared agent kit (agent-kit/): OSE's policy gate, its 542-case suite and case lock, and the
+# drift check every repo runs against its vendored copy. Runs on every PR (unfiltered by path, so
+# the check always reports) and on main.
+name: Agent kit
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: agent-kit-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  kit:
+    name: Agent kit (policy gate cases, lock, drift check)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Run from the repo root: a few cases depend on the working directory.
+      - name: Policy gate cases (must all pass)
+        run: node --test agent-kit/policy-gate/policy-gate.test.mjs
+      - name: Case lock (no rule may have fewer must-block cases than locked)
+        run: node agent-kit/policy-gate/lock-cases.mjs --check
+      - name: Drift check (born-red tests)
+        run: node --test agent-kit/check-drift.test.mjs
+      - name: Hub copy is its own vendored copy (drift check exits 0)
+        run: node agent-kit/check-drift.mjs --vendored agent-kit/policy-gate

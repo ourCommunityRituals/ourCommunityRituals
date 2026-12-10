@@ -14,3 +14,6 @@
 /packages/tokens/       @mzdano
 # Accepting a secret into the baseline is a security decision.
 /.secrets.baseline     @mzdano
+# The shared policy gate and its drift check bind every repo that vendors them
+# (security control: Jon signs off, Matt reviews).
+/agent-kit/            @mzdano
