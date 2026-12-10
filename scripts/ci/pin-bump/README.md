@@ -13,8 +13,11 @@ fall 65 hub commits behind again. Workflow: `.github/workflows/pin-bump.yml`. De
 - Staleness report on every run; the run goes red when a spoke is more than 30 commits behind or has no pin.
 
 ## What it may not do
-- Write anything except the one line of `.ocr-hub-ref`. After the push it re-reads the PR's files and fails
-  the run unless the diff is exactly one added and one deleted line of that file.
+- Write anything except the one line of `.ocr-hub-ref`. After the push it re-reads the PR's files; unless the
+  diff is exactly one added and one deleted line of that file, it closes the draft, deletes its branch and fails the run.
+- Write to a spoke whose default branch is not protected: a preflight skips it and fails the run.
+- Touch a `bot/hub-pin-bump` branch unless the app made and GitHub signed its tip commit.
+- Plan from a compare the API cut off (250 commits or 300 files): it reports "step by hand" instead.
 - Write the vendored policy gate, workflows, CODEOWNERS, the design-check baseline or any governance file.
 - Merge, approve, add a label that merges, or enable auto-merge. PRs are drafts; Matt merges.
 - Touch `ocr-security`. The app is never installed there (the token request throws if it is named).
@@ -24,8 +27,10 @@ fall 65 hub commits behind again. Workflow: `.github/workflows/pin-bump.yml`. De
 - Schedule (Mondays 12:17 UTC) and manual dispatch from `main` only. Never `pull_request`. Dispatch defaults to a dry run.
 - Default `GITHUB_TOKEN` is `contents: read`. The App key (`PIN_BOT_APP_KEY`) and id (`PIN_BOT_APP_ID`) live only in the
   hub `pin-bot` Environment: required reviewer Matt, deployment branch `main`.
-- The job signs a 10-minute JWT with Node's crypto (no third-party action) and mints a one-hour installation
-  token limited to the named repos: contents write, pull requests write, metadata read.
+- The job signs a 10-minute JWT with Node's crypto (no third-party action). It mints a read-only installation
+  token (contents, pull requests and metadata read) for planning, and a second one-hour token with contents write,
+  pull requests write and metadata read only for the push phase, both limited to the named repos. Without the app
+  the run fails: there is no personal token fallback.
 - Commits are made through the git data API with no author fields, so GitHub signs them as the App.
 - Named risk: a compromised hub `main` reaches every spoke. Hub CODEOWNERS and required review stay, and a bump
   range that touches `.github/` says so in the PR title.

@@ -29,29 +29,62 @@ export function buildFiles({ target }) {
   return files;
 }
 
-// compare = GitHub compare of pin...hub main: { status, commits: [sha oldest first], files: [paths] }.
+// compare = GitHub compare of pin...hub main:
+//   { status, commits: [sha oldest first], commitFiles: {sha: [paths]}, truncated?, total? }.
 // gateCommits = the set of shas in that range that touched agent-kit/policy-gate.
 export function planBump({ spoke, compare, maxStep, gateCommits = new Set() }) {
-  const behind = compare.commits.length;
+  const behind = compare.total ?? compare.commits.length;
   if (compare.status === 'identical' || behind === 0) {
     return { action: 'none', reason: 'pin is current', behind: 0 };
   }
   if (compare.status !== 'ahead') {
     return { action: 'skip', reason: 'pin is not an ancestor of hub main', behind };
   }
-  if (!isRelevant(compare.files)) {
+  if (compare.truncated) {
+    return { action: 'skip', reason: 'too far behind for the compare API: step by hand', behind };
+  }
+  const commits = compare.commits;
+  const consumed = (sha) => isRelevant(compare.commitFiles[sha] ?? []);
+  const firstConsumed = commits.findIndex(consumed);
+  if (firstConsumed < 0) {
     return { action: 'none', reason: 'no consumed hub path changed', behind };
   }
-  const stepEnd = Math.min(maxStep, behind);
-  const firstGate = compare.commits.findIndex((c) => gateCommits.has(c));
-  let target = compare.commits[stepEnd - 1];
+  // The step is at most maxStep commits, stretched just far enough to include the first consumed change,
+  // so a quiet stretch can never leave a spoke stuck.
+  const stepEnd = Math.min(commits.length, Math.max(maxStep, firstConsumed + 1));
+  let end = stepEnd;
   let gateChanged = false;
+  const firstGate = commits.findIndex((c) => gateCommits.has(c));
   if (firstGate >= 0 && firstGate < stepEnd) {
-    if (firstGate > 0) target = compare.commits[firstGate - 1];
-    else gateChanged = true;
+    if (firstGate === 0) {
+      end = 1; // the PR is exactly the gate change; a person vendors it
+      gateChanged = true;
+    } else {
+      end = firstGate; // stop on the commit before it
+    }
   }
-  const taken = compare.commits.indexOf(target) + 1;
-  return { action: 'pr', repo: spoke.repo, target, behind, remaining: behind - taken, gateChanged };
+  if (!commits.slice(0, end).some(consumed) && !gateChanged) {
+    return { action: 'none', reason: 'no consumed hub path changed before the gate change', behind };
+  }
+  const files = [...new Set(commits.slice(0, end).flatMap((c) => compare.commitFiles[c] ?? []))];
+  return { action: 'pr', repo: spoke.repo, target: commits[end - 1], behind, remaining: behind - end, gateChanged, files };
+}
+
+// The bot's own branch: tip made by the app, signed by GitHub. A commit-message prefix alone proves nothing.
+export function isBotOwned(tip, appSlug) {
+  return (
+    tip?.verification?.verified === true &&
+    tip?.committer?.name === `${appSlug}[bot]` &&
+    typeof tip.message === 'string' &&
+    tip.message.startsWith('Bump the hub pin to ')
+  );
+}
+
+// Run before writing to any spoke: its default branch must be readable and protected.
+export function preflightProblem(branch) {
+  if (!branch) return 'default branch not readable';
+  if (branch.protected !== true) return 'default branch is not protected';
+  return null;
 }
 
 // After the push the PR must change exactly one line of the pin file and nothing else.
@@ -73,14 +106,16 @@ export function stalenessReport(rows, limit) {
   return { over, unpinned, lines };
 }
 
-export function tokenRequestBody(repos) {
+export function tokenRequestBody(repos, { readOnly = false } = {}) {
   if (!repos.length) throw new Error('need at least one repository');
   for (const r of repos) {
     if (EXCLUDED_REPOS.includes(r)) throw new Error(`${r} is never installed on the bump app`);
   }
   return {
     repositories: [...repos],
-    permissions: { contents: 'write', pull_requests: 'write', metadata: 'read' },
+    permissions: readOnly
+      ? { contents: 'read', pull_requests: 'read', metadata: 'read' }
+      : { contents: 'write', pull_requests: 'write', metadata: 'read' },
   };
 }
 

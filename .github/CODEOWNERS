@@ -17,3 +17,7 @@
 # The shared policy gate and its drift check bind every repo that vendors them
 # (security control: Jon signs off, Matt reviews).
 /agent-kit/            @mzdano
+# The pin-bump bot runs from main with the GitHub App key: any edit here is a key-exposure edit.
+# Jon signed off the design (10 Dec 2026); Matt reviews every change.
+/scripts/ci/pin-bump/   @mzdano
+/.github/workflows/pin-bump.yml @mzdano
