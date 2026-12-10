@@ -71,10 +71,11 @@ export function planBump({ spoke, compare, maxStep, gateCommits = new Set() }) {
 }
 
 // The bot's own branch: tip made by the app, signed by GitHub. A commit-message prefix alone proves nothing.
-export function isBotOwned(tip, appSlug) {
+export function isBotOwned(tip, appSlug, botUserId) {
   return (
     tip?.verification?.verified === true &&
     tip?.committer?.name === `${appSlug}[bot]` &&
+    tip?.committer?.email === `${botUserId}+${appSlug}[bot]@users.noreply.github.com` &&
     typeof tip.message === 'string' &&
     tip.message.startsWith('Bump the hub pin to ')
   );

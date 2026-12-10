@@ -111,12 +111,19 @@ test('relevance is judged on the step itself, and an empty step is skipped past,
 });
 
 test('an existing bump branch is the bot\'s own only if the app signed its tip', () => {
-  const tip = { message: 'Bump the hub pin to abc1234', committer: { name: 'pin-bot[bot]' }, verification: { verified: true } };
-  assert.equal(isBotOwned(tip, 'pin-bot'), true);
-  assert.equal(isBotOwned({ ...tip, verification: { verified: false } }, 'pin-bot'), false);
-  assert.equal(isBotOwned({ ...tip, committer: { name: 'someone' } }, 'pin-bot'), false);
-  assert.equal(isBotOwned({ ...tip, message: 'anything' }, 'pin-bot'), false);
-  assert.equal(isBotOwned({ message: 'Bump the hub pin to x' }, 'pin-bot'), false);
+  const tip = {
+    message: 'Bump the hub pin to abc1234',
+    committer: { name: 'pin-bot[bot]', email: '777+pin-bot[bot]@users.noreply.github.com' },
+    verification: { verified: true },
+  };
+  assert.equal(isBotOwned(tip, 'pin-bot', 777), true);
+  assert.equal(isBotOwned({ ...tip, verification: { verified: false } }, 'pin-bot', 777), false);
+  assert.equal(isBotOwned({ ...tip, committer: { ...tip.committer, name: 'someone' } }, 'pin-bot', 777), false);
+  // a person copying the bot's name but not its account id
+  assert.equal(isBotOwned({ ...tip, committer: { ...tip.committer, email: 'me@example.org' } }, 'pin-bot', 777), false);
+  assert.equal(isBotOwned(tip, 'pin-bot', 778), false);
+  assert.equal(isBotOwned({ ...tip, message: 'anything' }, 'pin-bot', 777), false);
+  assert.equal(isBotOwned({ message: 'Bump the hub pin to x' }, 'pin-bot', 777), false);
 });
 
 test('the bot may write exactly one path: .ocr-hub-ref', () => {

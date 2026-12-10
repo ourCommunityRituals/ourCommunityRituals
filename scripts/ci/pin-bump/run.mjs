@@ -128,6 +128,7 @@ if (DRY) {
   // Push phase: the only place a write-scoped token exists.
   const token = await appToken(false);
   const slug = (await api(jwt(), 'GET', '/app')).slug;
+  const botUser = await api(token, 'GET', `/users/${slug}%5Bbot%5D`);
   for (const p of plans) {
     const base = `/repos/${cfg.org}/${p.repo}`;
     const repoInfo = await api(token, 'GET', base);
@@ -135,7 +136,7 @@ if (DRY) {
     const existing = await api(token, 'GET', `${base}/git/ref/heads/${BOT_BRANCH}`);
     if (existing) {
       const tip = await api(token, 'GET', `${base}/git/commits/${existing.object.sha}`);
-      if (!isBotOwned(tip, slug)) {
+      if (!botUser || !isBotOwned(tip, slug, botUser.id)) {
         console.log(`::error::${p.repo}: ${BOT_BRANCH} was not made and signed by the app; left alone`);
         failed = true;
         continue;
