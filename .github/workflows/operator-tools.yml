@@ -1,0 +1,55 @@
+# Operator tools (scripts/operator): Pester tests for the PowerShell commands Matt
+# runs from his own profile. They must work in BOTH Windows PowerShell 5.1 and
+# PowerShell 7, so each runs here on a real Windows runner in both.
+#
+# No secrets, no network, read-only token. The tests replace gh, git and the
+# clipboard, so nothing here can touch a real secret.
+
+name: Operator tools
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/operator/**'
+      - '.github/workflows/operator-tools.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/operator/**'
+      - '.github/workflows/operator-tools.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: operator-tools-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  pester:
+    name: Pester (${{ matrix.shell }})
+    runs-on: windows-2025
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shell: [powershell, pwsh]
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Pester 5 (pinned)
+        run: |
+          Install-Module Pester -RequiredVersion 5.7.1 -Force -SkipPublisherCheck -Scope CurrentUser
+      - name: Show the PowerShell version under test
+        run: $PSVersionTable.PSVersion.ToString()
+      - name: Run the tests
+        run: |
+          Import-Module Pester -RequiredVersion 5.7.1
+          $c = New-PesterConfiguration
+          $c.Run.Path = 'scripts/operator'
+          $c.Run.Exit = $true
+          $c.Output.Verbosity = 'Detailed'
+          Invoke-Pester -Configuration $c
