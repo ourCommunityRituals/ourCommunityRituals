@@ -24,3 +24,6 @@
 # The one count floor: a change here changes the under-5 floor and the rounding in
 # every product at once, so it needs a person's read (and Dr of Security's).
 /packages/floor/        @mzdano
+# The shared CI kit (ci-kit/): byte-identical copies of the ourSharedEvents originals, locked by
+# hash. brain-pin.sh is the control that refuses a pin not on main, so Jon reads every change.
+/ci-kit/               @mzdano
