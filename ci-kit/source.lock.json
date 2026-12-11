@@ -1,0 +1,17 @@
+{
+  "note": "Authority: the ourSharedEvents originals at the commit below. Each hub copy is byte-identical to its original. Changing a hash here needs Jon and Matt, and a re-check against OSE main.",
+  "source": {
+    "repo": "ourCommunityRituals/ourSharedEvents",
+    "commit": "a2e0508"
+  },
+  "files": {
+    "ci-kit/pragma-audit/pragma_audit.py": {
+      "origin": "packages/flags/tests/_shared/pragma_audit.py",
+      "sha256": "7a58ff5c7e58f6f03b7d75188099404f3d870aa48c6eea10e61c291abeb3ecb9"
+    },
+    "ci-kit/brain-pin/brain-pin.sh": {
+      "origin": "scripts/ci/brain-pin.sh",
+      "sha256": "cc86d8e2776446c34cd30ae38def979d4dbf23b8bc4f14e523a07158c9159397"
+    }
+  }
+}

@@ -36,3 +36,7 @@ jobs:
         run: node --test scripts/ci/pin-bump/pin-bump.test.mjs
       - name: Hub copy is its own vendored copy (drift check exits 0)
         run: node agent-kit/check-drift.mjs --vendored agent-kit/policy-gate
+      - name: ci-kit originals in this repo are identical to ci-kit (drift check)
+        run: |
+          node agent-kit/check-drift.mjs --kit ci-kit/pragma-audit --vendored packages/flags/tests/_shared
+          node agent-kit/check-drift.mjs --kit ci-kit/brain-pin --vendored scripts/ci
