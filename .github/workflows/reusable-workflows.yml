@@ -1,0 +1,29 @@
+# Guards for the hub's reusable workflows (design-system-check.reusable.yml, docs-ci.reusable.yml):
+# workflow_call only, read-only, SHA-pinned actions, no secret inheritance, and the pin step
+# refuses a non-SHA or off-main hub reference. Unfiltered by path so the check always reports.
+name: Reusable workflows
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: reusable-workflows-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    name: Reusable workflow guards (born-red tests)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Guard tests
+        run: node --test scripts/ci/reusable/reusable.test.mjs
