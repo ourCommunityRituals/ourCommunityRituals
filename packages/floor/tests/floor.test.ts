@@ -125,12 +125,12 @@ describe('isolation: the package knows no app and no identity word', () => {
     .filter((f) => f.endsWith('.ts'))
     .map((f) => readFileSync(join(dir, f), 'utf8'))
     .join('\n');
+  const code = text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
   test('imports nothing from an app or a package', () => {
-    expect(text).not.toMatch(/from\s+['"](?!\.)/);
-    expect(text).not.toMatch(/@ocr\/|oursharedevents|ourwkrp/i);
+    expect(code).not.toMatch(/\bimport\b|\brequire\(/);
+    expect(code).not.toMatch(/@ocr\/|oursharedevents|ourwkrp/i);
   });
   test('carries no identity word in code', () => {
-    const code = text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
     expect(code).not.toMatch(/\b(user|contributor|anon|session|email|name)\b/i);
   });
 });

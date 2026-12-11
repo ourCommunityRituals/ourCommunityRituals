@@ -21,3 +21,6 @@
 # Jon signed off the design (10 Dec 2026); Matt reviews every change.
 /scripts/ci/pin-bump/   @mzdano
 /.github/workflows/pin-bump.yml @mzdano
+# The one count floor: a change here changes the under-5 floor and the rounding in
+# every product at once, so it needs a person's read (and Dr of Security's).
+/packages/floor/        @mzdano
