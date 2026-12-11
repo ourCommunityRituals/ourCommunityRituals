@@ -57,7 +57,7 @@ jobs:
 
       # Pinned exactly: the spokes ran whatever version npm served that day.
       - name: Install markdownlint
-        run: npm install -g markdownlint-cli@0.50.1
+        run: npm install -g --ignore-scripts markdownlint-cli@0.50.1
 
       # Reports style issues without failing, as the spokes always did.
       - name: Lint markdown files

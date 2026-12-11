@@ -31,13 +31,13 @@ test('guard turns red on each forbidden change', () => {
 });
 
 // Run the real pin step against a fake curl and a fake spoke.
-function runPinStep({ hubRef, callerRef, status }) {
+function runPinStep({ hubRef, callerRef, status, lower = false }) {
   const dir = mkdtempSync(join(tmpdir(), 'pins-'));
   mkdirSync(join(dir, 'spoke', '.github', 'workflows'), { recursive: true });
   mkdirSync(join(dir, 'bin'));
   writeFileSync(
     join(dir, 'spoke', '.github', 'workflows', 'dsc.yml'),
-    `jobs:\n  x:\n    uses: ourCommunityRituals/ourCommunityRituals/.github/workflows/design-system-check.reusable.yml@${callerRef} # main\n`,
+    `jobs:\n  x:\n    uses: ${lower ? 'ourcommunityrituals/ourcommunityrituals' : 'ourCommunityRituals/ourCommunityRituals'}/.github/workflows/design-system-check.reusable.yml@${callerRef} # main\n`,
   );
   writeFileSync(join(dir, 'bin', 'curl'), `#!/bin/sh\necho '{"status":"${status}"}'\n`);
   chmodSync(join(dir, 'bin', 'curl'), 0o755);
@@ -60,6 +60,11 @@ test('pin step fails on a tag or branch caller reference', () => {
   assert.match(r.stdout, /not a full 40-character commit SHA/);
 });
 
+test('pin step catches a lower-case caller reference', () => {
+  const dir = runPinStep({ hubRef: OK, callerRef: 'main', status: 'ahead', lower: true });
+  assert.notEqual(dir.status, 0);
+});
+
 test('pin step fails on a short caller sha', () => {
   assert.notEqual(runPinStep({ hubRef: OK, callerRef: 'abc1234', status: 'ahead' }).status, 0);
 });
@@ -74,4 +79,10 @@ test('pin step fails when a commit is not on hub main', () => {
 
 test('pin step fails when .ocr-hub-ref is not a full sha', () => {
   assert.notEqual(runPinStep({ hubRef: 'main', callerRef: OK, status: 'ahead' }).status, 0);
+});
+
+test('base baseline read: only 404 is allowed to skip the comparison', () => {
+  const run = stepScript(DS, 'Check this repo carries no design of its own');
+  assert.match(run, /\[ "\$code" != "404" \]/);
+  assert.doesNotMatch(run, /curl -f/);
 });
