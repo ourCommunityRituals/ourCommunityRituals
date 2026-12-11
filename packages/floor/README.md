@@ -12,3 +12,7 @@ Rules: invariant 2 (under-5 floor, no exceptions); owner rulings 2026-11-16 (lis
 What stays in each app on purpose: OSE's `floorRows`, `flooredRatePct` and the nested-count functions; OW's `dropSubFloorRows` and text helpers. They differ because their rows differ.
 
 Test list: Bloodraven's `team/plans/count-floor-package-tests.md`. The parity, one-K and no-local-copy tests (7, 8, 10) live in each app and run in that app's CI.
+
+`FlooredCount` here has `count`, `suppressed` and `floor` only. OSE's optional `at_least` flag stays in OSE: its own type extends this one. Do not add `at_least` to the package.
+
+The floor argument can be raised, never lowered: `Math.max(requested, COUNT_FLOOR)`. `roundForPublish` is never a gate (4 gives 0, not withheld).
