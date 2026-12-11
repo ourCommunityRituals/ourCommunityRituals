@@ -25,5 +25,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # A reusable workflow with a YAML error is only found when a spoke calls it (a startup failure
+      # with no jobs and no message), so parse every workflow file here. Ruby ships on the runner.
+      - name: Every workflow file parses as YAML
+        run: |
+          ruby -ryaml -e 'bad = Dir[".github/workflows/*.yml"].reject { |f| begin; YAML.safe_load(File.read(f), aliases: true); true; rescue Exception => e; warn "#{f}: #{e.message}"; false; end }; exit(bad.empty? ? 0 : 1)'
       - name: Guard tests
         run: node --test scripts/ci/reusable/reusable.test.mjs
