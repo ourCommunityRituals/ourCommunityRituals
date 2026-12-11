@@ -117,7 +117,6 @@ describe('floorTotalOfParts (drop before sum)', () => {
       const published = parts.map((p) => publishCount(p).count ?? 0);
       const total = floorTotalOfParts(parts).count ?? 0;
       const diff = total - published.reduce((a, b) => a + b, 0);
-      expect(diff === 0 || diff >= 5 || diff <= -5 || total === 0).toBe(true);
       expect(diff).toBe(0);
     }
   });
