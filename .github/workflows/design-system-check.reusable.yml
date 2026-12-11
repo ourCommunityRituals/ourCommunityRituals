@@ -1,0 +1,117 @@
+# Reusable design-system check (ADR-008): the one copy of what seven spokes used to hand-copy.
+#
+# A spoke calls this with a thin caller pinned to a FULL hub commit SHA (see
+# scripts/ci/reusable/README.md). This job runs the @ocr/ui check-spoke-styles gate from the hub
+# commit the spoke pins in .ocr-hub-ref. The recorded debt in the spoke's .ocr-design-check.json
+# may only shrink. On pull requests that file is also compared with the base branch's copy
+# (--base-config), so a PR can lower its baseline and never raise it.
+#
+# Security (Jon, 11 Dec 2026): workflow_call only, read-only token, no secrets: inherit. The one
+# secret, OCR_HUB_READ, is declared here and reaches only the steps that read the hub, as
+# step-scoped env or a step input, and is never echoed.
+name: Design system check (reusable)
+
+on:
+  workflow_call:
+    secrets:
+      OCR_HUB_READ:
+        description: Read-only token for the hub (Contents: read). Used only to read the hub.
+        required: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  design-check:
+    name: design check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout this repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: spoke
+          persist-credentials: false
+
+      - name: Read the pinned hub commit
+        id: pin
+        run: |
+          ref="$(tr -d '[:space:]' < spoke/.ocr-hub-ref)"
+          if ! [[ "$ref" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error file=.ocr-hub-ref::must hold one full 40-character hub commit SHA, got '$ref'"
+            exit 1
+          fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "Pinned hub commit: $ref"
+
+      - name: Checkout the checker at the pinned hub commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ourCommunityRituals/ourCommunityRituals
+          ref: ${{ steps.pin.outputs.ref }}
+          path: hub
+          token: ${{ secrets.OCR_HUB_READ }}
+          sparse-checkout: packages/ui
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      # Both pins must be full SHAs of commits on hub main: `git fetch <sha>` also serves unmerged
+      # branch and PR commits. Checked: .ocr-hub-ref and every hub workflow or action reference in
+      # this repo's workflows (the caller's own pin). The logic is inline, not a hub script, because
+      # a spoke's .ocr-hub-ref may be older than any script added later.
+      - name: Pins are full SHAs on hub main
+        env:
+          OCR_HUB_READ: ${{ secrets.OCR_HUB_READ }}
+          HUB_REF: ${{ steps.pin.outputs.ref }}
+        run: |
+          refs="$HUB_REF"
+          while IFS= read -r r; do
+            [ -n "$r" ] && refs="$refs"$'\n'"$r"
+          done < <(grep -rhoE 'ourCommunityRituals/ourCommunityRituals/\.github/(workflows|actions)/[^@[:space:]]+@[^[:space:]]+' spoke/.github 2>/dev/null | sed 's/.*@//' || true)
+          bad=0
+          for ref in $(printf '%s\n' "$refs" | sort -u); do
+            if ! [[ "$ref" =~ ^[0-9a-f]{40}$ ]]; then
+              echo "::error::hub reference '$ref' is not a full 40-character commit SHA"
+              bad=1
+              continue
+            fi
+            status="$(curl -sS -H "Authorization: Bearer ${OCR_HUB_READ}" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/ourCommunityRituals/ourCommunityRituals/compare/${ref}...main" \
+              | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{console.log(JSON.parse(d).status||"unknown")}catch{console.log("unknown")}})')"
+            # main is ahead of (or identical to) a commit that is on main; anything else is not.
+            if [ "$status" != "ahead" ] && [ "$status" != "identical" ]; then
+              echo "::error::hub commit ${ref} is not on hub main (compare says: ${status})"
+              bad=1
+            else
+              echo "ok: ${ref} is on hub main"
+            fi
+          done
+          exit "$bad"
+
+      - name: Check this repo carries no design of its own
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_REPO: ${{ github.repository }}
+          READ_TOKEN: ${{ github.token }}
+        run: |
+          ARGS=()
+          if [ -n "$BASE_SHA" ]; then
+            # The base branch's baseline, read through the API with this job's read-only token.
+            if curl -fsS -H "Authorization: Bearer ${READ_TOKEN}" \
+                 -H "Accept: application/vnd.github.raw+json" \
+                 "https://api.github.com/repos/${BASE_REPO}/contents/.ocr-design-check.json?ref=${BASE_SHA}" \
+                 -o "$RUNNER_TEMP/base-design-check.json"; then
+              ARGS=(--base-config "$RUNNER_TEMP/base-design-check.json")
+            fi
+          fi
+          node hub/packages/ui/scripts/check-spoke-styles.mjs --root spoke "${ARGS[@]}"

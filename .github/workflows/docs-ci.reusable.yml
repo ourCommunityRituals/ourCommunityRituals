@@ -1,0 +1,81 @@
+# Reusable docs-as-code CI: required files exist, markdown lints, internal links are reported.
+# Replaces the hand-copied docs-ci.yml in the spokes. workflow_call only, read-only, no secrets.
+# Called with a thin caller pinned to a FULL hub commit SHA (scripts/ci/reusable/README.md).
+name: Docs CI (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      required_files:
+        description: Comma-separated list of files every repo must carry
+        required: false
+        default: 'CLAUDE.md,README.md,SKILL.md'
+        type: string
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  lint-and-check:
+    name: docs lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check required files exist
+        env:
+          IN_REQUIRED_FILES: ${{ inputs.required_files }}
+        run: |
+          IFS=',' read -ra FILES <<< "${IN_REQUIRED_FILES}"
+          MISSING=0
+          for FILE in "${FILES[@]}"; do
+            FILE=$(echo "$FILE" | xargs)
+            if [ ! -f "$FILE" ]; then
+              echo "::error::Required file missing: $FILE"
+              MISSING=$((MISSING + 1))
+            else
+              echo "Found: $FILE"
+            fi
+          done
+          if [ "$MISSING" -gt 0 ]; then
+            echo "::error::$MISSING required file(s) missing"
+            exit 1
+          fi
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      # Pinned exactly: the spokes ran whatever version npm served that day.
+      - name: Install markdownlint
+        run: npm install -g markdownlint-cli@0.50.1
+
+      # Reports style issues without failing, as the spokes always did.
+      - name: Lint markdown files
+        run: |
+          markdownlint '**/*.md' \
+            --disable MD013 MD033 MD024 MD036 MD041 MD025 \
+            || true
+
+      - name: Check for broken internal links
+        run: |
+          # Warns only: cross-repo links are expected to be unresolvable. ERE only, no PCRE.
+          grep -roh '\[.*\]([^http][^)]*\.md)' --include='*.md' . \
+            | grep -oE '\(([^)]+)\)' \
+            | tr -d '()' \
+            | sort -u \
+            | while read -r LINK; do
+                if [ ! -f "$LINK" ]; then
+                  echo "::warning::Broken link: $LINK"
+                fi
+              done \
+            || true
