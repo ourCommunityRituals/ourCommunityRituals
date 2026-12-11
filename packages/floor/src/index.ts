@@ -32,14 +32,27 @@ export interface FlooredCount {
   floor: number;
 }
 
-/** A count rounded down to a multiple of PUBLISH_ROUNDING (12 gives 10). One argument, so it can go to `.map`. */
+/**
+ * A count rounded down to a multiple of PUBLISH_ROUNDING (12 gives 10). One argument,
+ * so it can go to `.map`. NEVER A GATE: 4 gives 0, it is not withheld. Gate with
+ * `applyCountFloor` or `publishCount`.
+ */
 export function roundForPublish(n: number): number {
   const v = Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
   return v - (v % PUBLISH_ROUNDING);
 }
 
+/**
+ * The floor in force: a caller may raise it, never lower it. Passing 4, 0, -1 or
+ * NaN still gives K, so no surface can quietly weaken the floor.
+ */
+function effectiveFloor(floor: number): number {
+  return Number.isFinite(floor) ? Math.max(floor, COUNT_FLOOR) : COUNT_FLOOR;
+}
+
 /** The exact gate: under the floor is withheld, otherwise the whole number is kept. */
-export function applyCountFloor(raw: number, floor: number = COUNT_FLOOR): FlooredCount {
+export function applyCountFloor(raw: number, requestedFloor: number = COUNT_FLOOR): FlooredCount {
+  const floor = effectiveFloor(requestedFloor);
   const n = Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
   if (n < floor) return { count: null, suppressed: true, floor };
   return { count: n, suppressed: false, floor };
@@ -50,8 +63,8 @@ export function applyCountFloor(raw: number, floor: number = COUNT_FLOOR): Floor
  * `applyCountFloor` withholds it; from the floor up, rounded down to a multiple
  * of 5. The gate is the exact value, so 5 to 9 publish as 5, never as withheld.
  */
-export function publishCount(raw: number, floor: number = COUNT_FLOOR): FlooredCount {
-  const floored = applyCountFloor(raw, floor);
+export function publishCount(raw: number, requestedFloor: number = COUNT_FLOOR): FlooredCount {
+  const floored = applyCountFloor(raw, requestedFloor);
   if (floored.count === null) return floored;
   return { ...floored, count: roundForPublish(floored.count) };
 }
@@ -66,8 +79,9 @@ export function publishCount(raw: number, floor: number = COUNT_FLOOR): FlooredC
  */
 export function floorTotalOfParts(
   parts: readonly (number | null | undefined)[],
-  floor: number = COUNT_FLOOR
+  requestedFloor: number = COUNT_FLOOR
 ): FlooredCount {
+  const floor = effectiveFloor(requestedFloor);
   let sum = 0;
   for (const part of parts) sum += publishCount(part ?? 0, floor).count ?? 0;
   return publishCount(sum, floor);
