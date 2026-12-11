@@ -15,7 +15,7 @@ on:
   workflow_call:
     secrets:
       OCR_HUB_READ:
-        description: Read-only token for the hub (Contents: read). Used only to read the hub.
+        description: "Read-only token for the hub (Contents read). Used only to read the hub."
         required: true
 
 permissions:
