@@ -33,7 +33,9 @@ The caller keeps its own `on:` triggers (the docs caller keeps its `paths:` filt
 1. `.ocr-hub-ref`: which hub commit the spoke builds and design-checks against. Moves by the weekly pin-bump bot (draft PR, one line).
 2. The `@<sha>` on the `uses:` line: which version of these workflows the spoke runs. Moves only by a human PR that Jon reads. The bot never edits it. Dependabot's `github-actions` ecosystem may propose it; no auto-merge may be enabled for it.
 
-The reusable design check fails a run if either pin, or any other hub reference in the spoke's workflows, is not a full SHA of a commit on hub main.
+The reusable design check fails a run if either pin, or any other hub reference in the spoke's workflows, is not a full SHA of a commit on hub main (matched case-insensitively).
+
+What this does not stop: a PR author who points the caller at a different hub commit, because that commit's workflow simply would not contain the check. The pin step catches mistakes and stale pins. The real gate is human review of every change under `.github/workflows/` in each spoke: each spoke has CODEOWNERS on `/.github/workflows/` (Matt as owner, with "Require review from Code Owners" on), and Jon reads each caller change.
 
 ## Required-check names change
 
