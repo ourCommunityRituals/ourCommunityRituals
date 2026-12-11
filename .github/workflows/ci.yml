@@ -252,6 +252,14 @@ jobs:
       - name: 'Quality — vitest (@ocr/signals)'
         run: pnpm signals:test
 
+      # ── Quality: @ocr/floor (the one count floor, K=5, round down to 5) ──
+      # The apps' parity and one-K tests live in each app's CI and import this package.
+      - name: 'Quality — TypeScript (@ocr/floor)'
+        run: pnpm floor:typecheck
+
+      - name: 'Quality — vitest (@ocr/floor)'
+        run: pnpm floor:test
+
       # ── Quality: @ocr/messaging (the one gate for OCR messages) ──
       # Rules: OCR-docs OCR_STANDARD_messaging.md. The never-anonymous invariant
       # (tests/never-anonymous.invariant.test.ts) runs in this suite.
