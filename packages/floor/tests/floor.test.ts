@@ -47,6 +47,20 @@ describe('applyCountFloor (the exact gate)', () => {
   });
 });
 
+describe('the floor can be raised but never lowered', () => {
+  test.each([4, 3, 1, 0, -1, Number.NaN, Number.NEGATIVE_INFINITY])('floor %s still withholds 4', (f) => {
+    expect(applyCountFloor(4, f)).toEqual({ count: null, suppressed: true, floor: 5 });
+    expect(publishCount(4, f)).toEqual({ count: null, suppressed: true, floor: 5 });
+    expect(floorTotalOfParts([4, 4, 4], f)).toEqual({ count: null, suppressed: true, floor: 5 });
+  });
+  test('a lower floor still publishes 5 as 5, with floor echoed as 5', () => {
+    expect(publishCount(5, 1)).toEqual({ count: 5, suppressed: false, floor: 5 });
+  });
+  test('roundForPublish is never a gate: 4 gives 0, not withheld', () => {
+    expect(roundForPublish(4)).toBe(0);
+  });
+});
+
 describe('publishCount (gate on the exact value, then round down)', () => {
   test.each([5, 6, 7, 8, 9])('%i publishes as 5, never withheld', (n) => {
     expect(publishCount(n)).toEqual({ count: 5, suppressed: false, floor: 5 });
