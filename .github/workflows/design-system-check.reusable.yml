@@ -6,7 +6,7 @@
 # may only shrink. On pull requests that file is also compared with the base branch's copy
 # (--base-config), so a PR can lower its baseline and never raise it.
 #
-# Security (Jon, 11 Dec 2026): workflow_call only, read-only token, no secrets: inherit. The one
+# Security (Jon, 11 Dec 2026): workflow_call only, read-only token, no blanket secret passing. The one
 # secret, OCR_HUB_READ, is declared here and reaches only the steps that read the hub, as
 # step-scoped env or a step input, and is never echoed.
 name: Design system check (reusable)

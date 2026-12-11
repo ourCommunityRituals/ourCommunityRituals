@@ -26,7 +26,7 @@ jobs:
       OCR_HUB_READ: ${{ secrets.OCR_HUB_READ }}
 ```
 
-The caller keeps its own `on:` triggers (the docs caller keeps its `paths:` filter) and sets `permissions:` itself, since the caller sets the ceiling. Never `secrets: inherit`.
+The caller keeps its own `on:` triggers (the docs caller keeps its `paths:` filter) and sets `permissions:` itself, since the caller sets the ceiling. Never pass all secrets at once.
 
 ## Two pins, two ways to move
 
