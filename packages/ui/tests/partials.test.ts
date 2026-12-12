@@ -24,6 +24,33 @@ describe('page()', () => {
     expect((html.match(/<style/g) ?? []).length).toBe(0);
     expect((html.match(/<link rel="stylesheet"/g) ?? []).length).toBe(1);
   });
+
+  it('starts with a skip link that lands on the one main landmark', () => {
+    const html = page({ title: 'Dashboard', body: '<p>hi</p>' });
+    const skip = html.indexOf('<a class="skip-link" href="#main">');
+    expect(skip).toBeGreaterThan(-1);
+    // the link comes before the header so it is the first tab stop
+    expect(skip).toBeLessThan(html.indexOf('<header'));
+    expect((html.match(/<main[ >]/g) ?? []).length).toBe(1);
+    expect(html).toContain('<main id="main" class="content">');
+  });
+
+  it('keeps one h1 and sets data-brand only when a brand is given', () => {
+    expect((page({ title: 'T', body: '' }).match(/<h1/g) ?? []).length).toBe(1);
+    expect(page({ title: 'T', body: '' })).not.toContain('data-brand');
+    expect(page({ title: 'T', body: '', brand: 'ow' })).toContain('<html lang="en" data-brand="ow">');
+  });
+});
+
+describe('skip link style', () => {
+  it('is hidden until focused, then a 44px target, with no raw hex', () => {
+    const css = ocrStylesheet();
+    const rule = css.match(/\.skip-link[^{]*\{[^}]*\}/g)?.join('') ?? '';
+    expect(rule).toContain('.skip-link');
+    expect(rule).toMatch(/\.skip-link:focus/);
+    expect(rule).toMatch(/min-height:\s*44px/);
+    expect(rule).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+  });
 });
 
 describe('stylesheet', () => {
