@@ -28,6 +28,8 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:1
 .header{position:sticky;top:0;z-index:10;background:color-mix(in srgb, var(--bg) 90%, transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);padding:16px 20px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between}
 .header h1{font-size:1.25rem;font-weight:700;overflow-wrap:anywhere}
 .content{padding:20px 20px 100px}
+.skip-link{position:absolute;left:8px;top:-100px;z-index:100;display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;background:var(--surface);color:var(--text);border:2px solid var(--accent);border-radius:var(--radius-sm)}
+.skip-link:focus{top:8px}
 .section{margin-bottom:24px}
 .section-title{font-size:var(--text-min);font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:12px}
 

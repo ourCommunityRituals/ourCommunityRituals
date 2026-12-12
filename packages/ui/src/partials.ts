@@ -239,6 +239,8 @@ export interface PageOpts {
   cssHref?: string;
   live?: boolean;
   nav?: NavItem[];
+  /** Brand theme key (for example "ow"). Sets data-brand on the html element. */
+  brand?: string;
 }
 
 // ─── Form partials ────────────────────────────────────────────────────────────
@@ -424,7 +426,7 @@ export function formGroup(o: FormGroupOpts): string {
 export function page(o: PageOpts): string {
   const nav = o.nav ? bottomNav(o.nav) : '';
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="en"${o.brand ? ` data-brand="${esc(o.brand)}"` : ''}>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -432,8 +434,9 @@ export function page(o: PageOpts): string {
 <link rel="stylesheet" href="${escUrl(o.cssHref ?? '/ui.css')}">
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to content</a>
 ${header({ title: o.title, live: o.live })}
-<main class="content">${o.body}</main>
+<main id="main" class="content">${o.body}</main>
 ${nav}
 </body>
 </html>`;

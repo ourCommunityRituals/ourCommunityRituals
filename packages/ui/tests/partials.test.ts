@@ -44,7 +44,7 @@ describe('page()', () => {
 
 describe('skip link style', () => {
   it('is hidden until focused, then a 44px target, with no raw hex', () => {
-    const css = ocrStylesheet();
+    const css = ocrStylesheet;
     const rule = css.match(/\.skip-link[^{]*\{[^}]*\}/g)?.join('') ?? '';
     expect(rule).toContain('.skip-link');
     expect(rule).toMatch(/\.skip-link:focus/);
